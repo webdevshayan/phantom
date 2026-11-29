@@ -13,6 +13,9 @@ mod tests;
 
 pub mod frames;
 
+/// The one frame budget for the wire, declared exactly once: the
+/// codecs here and the render layer's reader all derive from it, so
+/// no direction can ever end up stricter than another.
 pub const MAX_FRAME_BYTES: usize = 256 * 1024;
 
 /// Persistence failures cross the wire as `Rejected`, whatever the
