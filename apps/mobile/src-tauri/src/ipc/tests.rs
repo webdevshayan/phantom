@@ -2,7 +2,9 @@
 //! round trip for every variant. The node-side codec test mirrors the
 //! same byte arrays; if these drift, both suites fail.
 
-use super::frames::{decode_request, IpcError};
+use base64::Engine as _;
+
+use super::frames::{decode_carrier, decode_request, IpcError};
 use super::{SnapshotError, UiRequest, UiResponse, MAX_FRAME_BYTES};
 use crate::modules::form_saving::{FormDraft, FormKey};
 use crate::modules::spaces::{SpaceId, SpaceView, TabView};
@@ -179,6 +181,52 @@ fn space_id_is_transparent_on_the_wire() {
     assert_eq!(bytes, vec![3, 0, 0, 0, 0, 0, 0, 0]);
     let back: SpaceId = bincode::deserialize(&bytes).expect("deserialize");
     assert_eq!(back, SpaceId(3));
+}
+
+/* --- carrier: the android bridge wraps frames in one base64 string --- */
+
+#[test]
+fn base64_carrier_decodes_to_the_same_frame() {
+    let frame_bytes = bincode::serialize(&UiRequest::ListSpaces).expect("serialize");
+    let encoded = base64::engine::general_purpose::STANDARD.encode(&frame_bytes);
+    assert_eq!(
+        decode_carrier(&serde_json::Value::String(encoded)).expect("decode"),
+        frame_bytes,
+        "the carrier unwraps to the exact bincode frame"
+    );
+}
+
+#[test]
+fn the_carrier_matches_the_render_side_constant() {
+    // ui/codec.test.js pins the same constant: one frame, one base64
+    // string, no drift between the suites.
+    assert_eq!(
+        decode_carrier(&serde_json::Value::String(String::from("AQAAAA=="))).expect("decode"),
+        vec![1, 0, 0, 0]
+    );
+}
+
+#[test]
+fn json_objects_are_not_carriers() {
+    // A number-keyed object is exactly what JSON.stringify makes of a
+    // typed array; it must never reach the decoder as a frame.
+    let as_object = serde_json::json!({ "0": 1, "1": 0, "2": 0, "3": 0 });
+    assert!(matches!(
+        decode_carrier(&as_object),
+        Err(IpcError::NotRawFrame)
+    ));
+    assert!(matches!(
+        decode_carrier(&serde_json::Value::Null),
+        Err(IpcError::NotRawFrame)
+    ));
+}
+
+#[test]
+fn carrier_that_is_not_base64_is_refused() {
+    assert!(matches!(
+        decode_carrier(&serde_json::Value::String(String::from("not base64 **"))),
+        Err(IpcError::Carrier)
+    ));
 }
 
 #[test]

@@ -200,17 +200,19 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
     }
 }
 
-/// The single entry command. Raw bincode in, raw bincode out; JSON is
-/// refused at the door.
+/// The single entry command. Raw bincode in, raw bincode out on
+/// desktop; on android the same frame arrives base64-wrapped in one
+/// JSON string because the postMessage bridge carries strings only.
+/// JSON is refused at the door in every other shape.
 #[tauri::command]
 fn dispatch(request: Request, core: State<'_, Core>) -> Result<Response, String> {
-    let bytes: &[u8] = match request.body() {
-        InvokeBody::Raw(bytes) => bytes,
-        InvokeBody::Json(_) => {
-            return Err(String::from("the render layer must send raw bincode frames"))
+    let parsed = match request.body() {
+        InvokeBody::Raw(bytes) => ipc::decode_request(bytes).map_err(|e| e.to_string())?,
+        InvokeBody::Json(value) => {
+            let bytes = ipc::frames::decode_carrier(&value).map_err(|e| e.to_string())?;
+            ipc::decode_request(&bytes).map_err(|e| e.to_string())?
         }
     };
-    let parsed = ipc::decode_request(bytes).map_err(|e| e.to_string())?;
     let response = route(&core, parsed);
     let frame = ipc::encode_response(&response).map_err(|e| e.to_string())?;
     Ok(Response::new(frame))
