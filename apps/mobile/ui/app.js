@@ -93,7 +93,11 @@
       pill.appendChild(el("span", "space-name", space.name));
       pill.appendChild(el("span", "space-count", String(space.tabCount)));
       pill.addEventListener("click", () => {
-        act({ kind: 7, id: space.id }, "switch space").then(() => swapChips());
+        // The crossfade is the one effect the whole design leans on:
+        // it must mean success, so a rejected switch never animates.
+        act({ kind: 7, id: space.id }, "switch space").then((res) => {
+          if (res) swapChips();
+        });
       });
       rail.appendChild(pill);
     }
