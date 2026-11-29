@@ -303,8 +303,13 @@
     $("menu-btn").setAttribute("aria-expanded", "false");
   }
 
+  /* The sheet is a modal: while it is open it owns the keyboard, and
+   * closing hands focus back to whoever opened it. */
+  let panelInvoker = null;
+
   function openPanel(name) {
     const panel = $("panel");
+    panelInvoker = document.activeElement;
     panel.dataset.view = name;
     panel.replaceChildren();
     panel.appendChild(
@@ -321,6 +326,7 @@
     panel.appendChild(list);
     panel.hidden = false;
     panel.setAttribute("aria-hidden", "false");
+    close.focus();
   }
 
   function closePanel() {
@@ -328,6 +334,32 @@
     panel.hidden = true;
     panel.setAttribute("aria-hidden", "true");
     panel.dataset.view = "";
+    if (panelInvoker && panelInvoker.isConnected) {
+      panelInvoker.focus();
+    }
+    panelInvoker = null;
+  }
+
+  /* Cycle Tab inside the open sheet: keyboard focus must never land
+   * on the controls hidden underneath the overlay. */
+  function trapFocus(event, panel) {
+    const stops = panel.querySelectorAll("button, [href], input, select, textarea");
+    if (stops.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    if (!panel.contains(document.activeElement)) {
+      event.preventDefault();
+      first.focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 
   /* --- boot -------------------------------------------------------------- */
@@ -395,6 +427,11 @@
       if (event.key === "Escape") {
         closeMenu();
         closePanel();
+        return;
+      }
+      const panel = $("panel");
+      if (event.key === "Tab" && !panel.hidden) {
+        trapFocus(event, panel);
       }
     });
   }
