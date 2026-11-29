@@ -330,6 +330,11 @@
     panel.appendChild(close);
     const list = el("div", "panel-list");
     list.id = "panel-list";
+    // Paint the sheet before the frames land: an empty body under the
+    // title reads as a broken panel, not a loading one.
+    list.appendChild(
+      el("p", "panel-empty", name === "flags" ? "Loading flags…" : "Loading drafts…")
+    );
     panel.appendChild(list);
     panel.hidden = false;
     panel.setAttribute("aria-hidden", "false");
