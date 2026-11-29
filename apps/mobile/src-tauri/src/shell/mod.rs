@@ -10,6 +10,8 @@ use crate::modules::form_saving::FormVault;
 use crate::modules::spaces::SpaceBook;
 use crate::modules::state_restoration::SessionStore;
 
+pub mod command;
+
 /// Everything the shell can touch, managed as shell state.
 pub struct Core {
     pub book: Mutex<SpaceBook>,
