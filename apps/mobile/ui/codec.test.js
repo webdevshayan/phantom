@@ -211,4 +211,24 @@ check("a zero-length string at the frame edge still decodes", () => {
   );
 });
 
+/* --- carrier: the android bridge wraps frames in one base64 string --- */
+
+check("the base64 carrier of one frame is exact", () => {
+  // Mirrors the rust-side constant in src-tauri/src/ipc/tests.rs.
+  assert.strictEqual(codec.toBase64(frame([1, 0, 0, 0])), "AQAAAA==");
+});
+
+check("the carrier unwraps back to every golden frame", () => {
+  for (const golden of [SPACES_GOLDEN, SAVE_DRAFT_GOLDEN, DRAFT_SOME_GOLDEN, FLAGS_GOLDEN]) {
+    const bin = atob(codec.toBase64(golden));
+    const back = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) back[i] = bin.charCodeAt(i);
+    assert.deepStrictEqual(Array.from(back), Array.from(golden));
+  }
+});
+
+check("an empty frame carries as an empty string", () => {
+  assert.strictEqual(codec.toBase64(frame([])), "");
+});
+
 console.log(passed + " parity checks passed");
