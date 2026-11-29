@@ -260,6 +260,17 @@
     return w.finish();
   }
 
+  /* The android bridge carries strings only, so frames ride to the
+   * core base64-wrapped there. Chunked conversion keeps the call
+   * stack flat for large frames. */
+  function toBase64(bytes) {
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(binary);
+  }
+
   function decodeResponse(bytes) {
     if (bytes.byteLength > MAX_FRAME_BYTES) {
       throw new Error("frame exceeds the " + MAX_FRAME_BYTES + " byte budget");
@@ -295,6 +306,7 @@
     Reader,
     encodeRequest,
     decodeResponse,
+    toBase64,
     REQUEST_KINDS,
     RESPONSE_KINDS,
   };
