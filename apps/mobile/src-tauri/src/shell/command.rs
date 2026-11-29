@@ -218,6 +218,10 @@ fn dispatch(request: Request, core: State<'_, Core>) -> Result<Response, String>
     Ok(Response::new(frame))
 }
 
+/// Entry for the desktop binary and the android runtime. The mobile
+/// entry macro generates the JNI anchor the android runtime calls
+/// into; without it the library loads but the core never starts.
+#[cfg_attr(feature = "shell", tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
