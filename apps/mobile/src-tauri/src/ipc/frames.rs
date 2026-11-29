@@ -4,9 +4,7 @@
 use serde::{de::DeserializeOwned, Serialize};
 use thiserror::Error;
 
-use super::{UiRequest, UiResponse};
-
-pub const MAX_FRAME_BYTES: usize = 256 * 1024;
+use super::{UiRequest, UiResponse, MAX_FRAME_BYTES};
 
 #[derive(Debug, Error)]
 pub enum IpcError {
