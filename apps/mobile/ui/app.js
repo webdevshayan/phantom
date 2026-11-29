@@ -9,6 +9,12 @@
   const codec = window.PhantomCodec;
   const view = { spaces: [], flags: [], summaries: [] };
 
+  /* Android's ipc bridge carries strings only: a raw octet-stream
+   * body cannot reach the core there, so on android the same bincode
+   * frame rides in one base64 string (docs/wire.md, carrier).
+   * Desktop webviews keep the raw body. */
+  const ANDROID = /android/i.test(navigator.userAgent);
+
   function $(id) {
     return document.getElementById(id);
   }
@@ -70,7 +76,8 @@
       throw new Error("the shell is not running; build with --features shell");
     }
     const frame = codec.encodeRequest(request);
-    const raw = await window.__TAURI__.core.invoke("dispatch", frame);
+    const payload = ANDROID ? codec.toBase64(frame) : frame;
+    const raw = await window.__TAURI__.core.invoke("dispatch", payload);
     return codec.decodeResponse(new Uint8Array(raw));
   }
 
@@ -323,6 +330,11 @@
     panel.appendChild(close);
     const list = el("div", "panel-list");
     list.id = "panel-list";
+    // Paint the sheet before the frames land: an empty body under the
+    // title reads as a broken panel, not a loading one.
+    list.appendChild(
+      el("p", "panel-empty", name === "flags" ? "Loading flags…" : "Loading drafts…")
+    );
     panel.appendChild(list);
     panel.hidden = false;
     panel.setAttribute("aria-hidden", "false");
