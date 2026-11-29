@@ -8,7 +8,6 @@
 (function () {
   const codec = window.PhantomCodec;
   const view = { spaces: [], flags: [], summaries: [] };
-  let lastRequest = null;
 
   function $(id) {
     return document.getElementById(id);
@@ -32,6 +31,40 @@
 
   /* --- transport -------------------------------------------------------- */
 
+  /* One dispatch at a time. The wire carries no sequence number, so
+   * concurrent actions could land out of order and paint stale state
+   * over fresh frames, and a rejection could be attributed to whichever
+   * action was remembered last. The queue keeps responses in request
+   * order and every error with its own action. */
+  let inflight = Promise.resolve();
+
+  function act(request, label) {
+    const run = () =>
+      send(request).then(
+        (response) => {
+          apply(response);
+          return response;
+        },
+        (error) => {
+          toast(describe(error), "error");
+          return null;
+        }
+      );
+    const turn = inflight.then(run, run);
+    // Keep the queue alive whichever way this turn lands.
+    inflight = turn.then(
+      () => undefined,
+      () => undefined
+    );
+    return turn.finally(() => {
+      if (label === "reload") {
+        setState($("reload-btn"), "default");
+      }
+    });
+  }
+
+  /* --- paint ------------------------------------------------------------ */
+
   async function send(request) {
     if (!window.__TAURI__ || !window.__TAURI__.core) {
       throw new Error("the shell is not running; build with --features shell");
@@ -40,24 +73,6 @@
     const raw = await window.__TAURI__.core.invoke("dispatch", frame);
     return codec.decodeResponse(new Uint8Array(raw));
   }
-
-  async function act(request, label) {
-    lastRequest = request;
-    try {
-      const response = await send(request);
-      apply(response);
-      return response;
-    } catch (error) {
-      toast(describe(error), "error");
-      return null;
-    } finally {
-      if (label === "reload") {
-        setState($("reload-btn"), "default");
-      }
-    }
-  }
-
-  /* --- paint ------------------------------------------------------------ */
 
   function toast(message, tone) {
     const node = $("toast");
@@ -215,9 +230,6 @@
         break;
       case 8:
         toast(response.message, "error");
-        if (lastRequest && lastRequest.kind === 5) {
-          setState($("omnibox"), "error");
-        }
         break;
       default:
         break;
@@ -337,8 +349,12 @@
         return;
       }
       setState(box, "loading");
-      await act({ kind: 5, space: active.id, url }, "open tab");
-      if (box.dataset.state !== "error") {
+      const res = await act({ kind: 5, space: active.id, url }, "open tab");
+      // The omnibox owns its error state: it judges only its own
+      // submit's outcome, never another action's rejection.
+      if (!res || res.kind === 8) {
+        setState(box, "error");
+      } else {
         setState(box, "default");
       }
       input.value = "";
