@@ -61,8 +61,14 @@ pub struct OriginSummaryView {
 }
 
 /// Field names that must never be stored, matched case-insensitively.
-const SENSITIVE_HINTS: [&str; 8] = [
+/// This list is the last resort, not the contract: when the capture
+/// bridge lands it must send each field's `autocomplete` attribute —
+/// `cc-number`, `cc-csc`, `cc-exp` and `one-time-code` are how sites
+/// declare intent — and the vault will match that signal first. The
+/// hints only catch names that sites spell by hand.
+const SENSITIVE_HINTS: [&str; 12] = [
     "password", "passwd", "pwd", "token", "secret", "card", "ssn", "cvv",
+    "cc-number", "cc-csc", "cc-exp", "one-time-code",
 ];
 
 fn is_sensitive(field: &str) -> bool {
