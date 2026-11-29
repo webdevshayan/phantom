@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark light" />
+  <title>Phantom</title>
+  <link rel="stylesheet" href="tokens.css" />
+  <link rel="stylesheet" href="chrome.css" />
+</head>
+<body>
+  <div id="app" class="app" hidden>
+    <header class="chrome">
+      <nav id="space-rail" class="space-rail" aria-label="Spaces"></nav>
+      <div class="omnibox-row">
+        <form id="omnibox" class="omnibox" data-state="default" role="search">
+          <span class="omnibox-mark" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="14" height="14" focusable="false">
+              <path d="M8 1a4 4 0 0 0-4 4v2h-.5A1.5 1.5 0 0 0 2 8.5v5A1.5 1.5 0 0 0 3.5 15h9a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 12.5 7H12V5a4 4 0 0 0-4-4Zm2.5 6h-5V5a2.5 2.5 0 0 1 5 0v2Z" fill="currentColor"/>
+            </svg>
+          </span>
+          <input id="omnibox-input" class="omnibox-input" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Search or type a url" aria-label="Address" />
+          <button id="reload-btn" class="icon-btn" type="button" data-state="default" aria-label="Reload the page" title="Reload">
+            <svg viewBox="0 0 16 16" width="15" height="15" focusable="false" aria-hidden="true">
+              <path d="M13.65 2.35A8 8 0 1 0 15.7 8h-2.06A6 6 0 1 1 8 2c1.66 0 3.16.68 4.24 1.76L10 6h5V1l-1.35 1.35Z" fill="currentColor"/>
+            </svg>
+          </button>
+        </form>
+        <button id="menu-btn" class="icon-btn" type="button" data-state="default" aria-label="Open the menu" aria-haspopup="menu" aria-expanded="false">
+          <svg viewBox="0 0 16 16" width="15" height="15" focusable="false" aria-hidden="true">
+            <circle cx="8" cy="2.5" r="1.6" fill="currentColor"/>
+            <circle cx="8" cy="8" r="1.6" fill="currentColor"/>
+            <circle cx="8" cy="13.5" r="1.6" fill="currentColor"/>
+          </svg>
+        </button>
+      </div>
+      <div id="tab-chips" class="tab-chips" role="list" aria-label="Tabs in this space"></div>
+    </header>
+    <main id="content" class="content">
+      <section class="start-page">
+        <h1 class="start-word">Phantom<span class="start-period">.</span></h1>
+        <p class="start-sub">Your spaces. Your machine. Nothing else.</p>
+      </section>
+    </main>
+    <div id="menu-sheet" class="menu-sheet" role="menu" aria-hidden="true" hidden></div>
+    <div id="panel" class="panel" role="dialog" aria-modal="true" aria-hidden="true" hidden></div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+  <script src="codec.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

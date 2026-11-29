@@ -1,0 +1,8 @@
+{
+  "name": "phantom-ui",
+  "private": true,
+  "description": "Render layer parity tests for the Phantom wire format",
+  "scripts": {
+    "test": "node codec.test.js"
+  }
+}
