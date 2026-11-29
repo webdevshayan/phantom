@@ -1,0 +1,32 @@
+[package]
+name = "phantom-mobile"
+version = "0.1.0"
+description = "Phantom mobile browser core"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "phantom_mobile"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+bincode = "1.3"
+thiserror = "2"
+tauri = { version = "2", optional = true, features = [] }
+
+[features]
+default = []
+# The shell feature pulls the platform glue. The pure core (default
+# build) stays testable on any machine without webview system deps.
+shell = ["dep:tauri"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
