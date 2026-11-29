@@ -14,8 +14,12 @@ use crate::modules::spaces::{SpaceBook, SpaceId, TabId};
 use crate::modules::state_restoration::{ensure_private_dir, SnapshotError};
 use crate::theme::Theme;
 
-fn guarded<T>(mutex: &Mutex<T>) -> Option<MutexGuard<'_, T>> {
-    mutex.lock().ok()
+/// Domain values behind these locks are whole, self-consistent
+/// snapshots: if a panic ever poisons a lock, the value inside is
+/// still a valid state, so accept it and keep serving. A poisoned
+/// lock must never brick the core with a retry that cannot succeed.
+fn guarded<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poison| poison.into_inner())
 }
 
 /// Persist whichever domains changed during the route. The caller
@@ -52,14 +56,9 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
             };
             UiResponse::Theme(theme.css_variables())
         }
-        UiRequest::ListSpaces => match guarded(&core.book) {
-            Some(book) => UiResponse::Spaces(book.view()),
-            None => busy(),
-        },
+        UiRequest::ListSpaces => UiResponse::Spaces(guarded(&core.book).view()),
         UiRequest::CreateSpace { name } => {
-            let Some(mut book) = guarded(&core.book) else {
-                return busy();
-            };
+            let mut book = guarded(&core.book);
             match book.create_space(&name, now) {
                 Ok(_) => persisted(
                     UiResponse::Spaces(book.view()),
@@ -69,9 +68,7 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
             }
         }
         UiRequest::RenameSpace { id, name } => {
-            let Some(mut book) = guarded(&core.book) else {
-                return busy();
-            };
+            let mut book = guarded(&core.book);
             match book.rename_space(SpaceId(id), &name) {
                 Ok(()) => persisted(
                     UiResponse::Spaces(book.view()),
@@ -81,9 +78,7 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
             }
         }
         UiRequest::DeleteSpace { id } => {
-            let Some(mut book) = guarded(&core.book) else {
-                return busy();
-            };
+            let mut book = guarded(&core.book);
             match book.delete_space(SpaceId(id)) {
                 Ok(()) => persisted(
                     UiResponse::Spaces(book.view()),
@@ -93,9 +88,7 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
             }
         }
         UiRequest::OpenTab { space, url } => {
-            let Some(mut book) = guarded(&core.book) else {
-                return busy();
-            };
+            let mut book = guarded(&core.book);
             match book.open_tab(SpaceId(space), &url, "") {
                 Ok(_) => persisted(
                     UiResponse::Spaces(book.view()),
@@ -105,9 +98,7 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
             }
         }
         UiRequest::CloseTab { space, tab } => {
-            let Some(mut book) = guarded(&core.book) else {
-                return busy();
-            };
+            let mut book = guarded(&core.book);
             match book.close_tab(SpaceId(space), TabId(tab)) {
                 Ok(()) => persisted(
                     UiResponse::Spaces(book.view()),
@@ -117,9 +108,7 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
             }
         }
         UiRequest::ActivateSpace { id } => {
-            let Some(mut book) = guarded(&core.book) else {
-                return busy();
-            };
+            let mut book = guarded(&core.book);
             match book.activate_space(SpaceId(id)) {
                 Ok(()) => persisted(
                     UiResponse::Spaces(book.view()),
@@ -129,9 +118,7 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
             }
         }
         UiRequest::ActivateTab { space, tab } => {
-            let Some(mut book) = guarded(&core.book) else {
-                return busy();
-            };
+            let mut book = guarded(&core.book);
             match book.activate_tab(SpaceId(space), TabId(tab)) {
                 Ok(()) => persisted(
                     UiResponse::Spaces(book.view()),
@@ -141,22 +128,15 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
             }
         }
         UiRequest::SaveSession => {
-            let Some(book) = guarded(&core.book) else {
-                return busy();
-            };
+            let book = guarded(&core.book);
             persisted(
                 UiResponse::Saved,
                 persist(core, Some(&book), None, None),
             )
         }
-        UiRequest::ListFlags => match guarded(&core.flags) {
-            Some(flags) => UiResponse::Flags(flags.view()),
-            None => busy(),
-        },
+        UiRequest::ListFlags => UiResponse::Flags(guarded(&core.flags).view()),
         UiRequest::SetFlag { key, value } => {
-            let Some(mut flags) = guarded(&core.flags) else {
-                return busy();
-            };
+            let mut flags = guarded(&core.flags);
             match FlagKey::from_index(key) {
                 Some(k) => {
                     flags.set(k, value);
@@ -169,9 +149,7 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
             }
         }
         UiRequest::ResetFlag { key } => {
-            let Some(mut flags) = guarded(&core.flags) else {
-                return busy();
-            };
+            let mut flags = guarded(&core.flags);
             match FlagKey::from_index(key) {
                 Some(k) => {
                     flags.reset(k);
@@ -184,9 +162,7 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
             }
         }
         UiRequest::SaveFormDraft { key, fields } => {
-            let Some(mut vault) = guarded(&core.vault) else {
-                return busy();
-            };
+            let mut vault = guarded(&core.vault);
             match vault.save(key.space, &key.origin, &key.form, &fields, now) {
                 Ok(()) => persisted(
                     UiResponse::DraftSummaries(vault.summaries()),
@@ -195,14 +171,12 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
                 Err(e) => UiResponse::Rejected(e.to_string()),
             }
         }
-        UiRequest::LoadFormDraft { key } => match guarded(&core.vault) {
-            Some(vault) => UiResponse::Draft(vault.load(key.space, &key.origin, &key.form).cloned()),
-            None => busy(),
-        },
+        UiRequest::LoadFormDraft { key } => {
+            let vault = guarded(&core.vault);
+            UiResponse::Draft(vault.load(key.space, &key.origin, &key.form).cloned())
+        }
         UiRequest::ClearFormDrafts { space } => {
-            let Some(mut vault) = guarded(&core.vault) else {
-                return busy();
-            };
+            let mut vault = guarded(&core.vault);
             let cleared = match space {
                 Some(id) => vault.clear_space(SpaceId(id)),
                 None => vault.clear_all(),
@@ -212,15 +186,8 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
                 persist(core, None, Some(&vault), None),
             )
         }
-        UiRequest::DraftSummaries => match guarded(&core.vault) {
-            Some(vault) => UiResponse::DraftSummaries(vault.summaries()),
-            None => busy(),
-        },
+        UiRequest::DraftSummaries => UiResponse::DraftSummaries(guarded(&core.vault).summaries()),
     }
-}
-
-fn busy() -> UiResponse {
-    UiResponse::Rejected(String::from("the core is busy; retry"))
 }
 
 /// The single entry command. Raw bincode in, raw bincode out; JSON is
