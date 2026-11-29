@@ -3,7 +3,7 @@
 //! same byte arrays; if these drift, both suites fail.
 
 use super::frames::{decode_request, IpcError};
-use super::{UiRequest, UiResponse, MAX_FRAME_BYTES};
+use super::{SnapshotError, UiRequest, UiResponse, MAX_FRAME_BYTES};
 use crate::modules::form_saving::{FormDraft, FormKey};
 use crate::modules::spaces::{SpaceId, SpaceView, TabView};
 
@@ -179,4 +179,24 @@ fn space_id_is_transparent_on_the_wire() {
     assert_eq!(bytes, vec![3, 0, 0, 0, 0, 0, 0, 0]);
     let back: SpaceId = bincode::deserialize(&bytes).expect("deserialize");
     assert_eq!(back, SpaceId(3));
+}
+
+#[test]
+fn persistence_failures_answer_rejected() {
+    let failure = Err(SnapshotError::Io(std::io::Error::new(
+        std::io::ErrorKind::StorageFull,
+        "disk full",
+    )));
+    match super::persisted(UiResponse::Saved, failure) {
+        UiResponse::Rejected(msg) => {
+            assert!(msg.contains("could not persist"), "the reason is named");
+            assert!(msg.contains("disk full"), "the cause rides along");
+        }
+        other => panic!("a failed write must not answer {other:?}"),
+    }
+    assert_eq!(
+        super::persisted(UiResponse::Saved, Ok(())),
+        UiResponse::Saved,
+        "a landed write keeps the route's answer"
+    );
 }

@@ -7,34 +7,38 @@ use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{Manager, State};
 
 use super::{now_secs, Core};
-use crate::ipc::{self, UiRequest, UiResponse};
+use crate::ipc::{self, persisted, UiRequest, UiResponse};
 use crate::modules::feature_flags::{FlagKey, FlagRegistry};
 use crate::modules::form_saving::FormVault;
 use crate::modules::spaces::{SpaceBook, SpaceId, TabId};
-use crate::modules::state_restoration::ensure_private_dir;
+use crate::modules::state_restoration::{ensure_private_dir, SnapshotError};
 use crate::theme::Theme;
 
 fn guarded<T>(mutex: &Mutex<T>) -> Option<MutexGuard<'_, T>> {
     mutex.lock().ok()
 }
 
-/// Persist whichever domains changed during the route. Failures are
-/// non-fatal: the next mutation retries, and restore forgives gaps.
+/// Persist whichever domains changed during the route. The caller
+/// paints the outcome through `persisted`: a failed write crosses the
+/// wire as `Rejected`, never as a silent success. The in-memory
+/// mutation stands either way, so the next successful write heals the
+/// disk.
 fn persist(
     core: &Core,
     book: Option<&SpaceBook>,
     vault: Option<&FormVault>,
     flags: Option<&FlagRegistry>,
-) {
+) -> Result<(), SnapshotError> {
     if let Some(b) = book {
-        let _ = core.store.save("spaces.bin", b);
+        core.store.save("spaces.bin", b)?;
     }
     if let Some(v) = vault {
-        let _ = core.store.save("form_drafts.bin", v);
+        core.store.save("form_drafts.bin", v)?;
     }
     if let Some(f) = flags {
-        let _ = core.store.save("flags.bin", f);
+        core.store.save("flags.bin", f)?;
     }
+    Ok(())
 }
 
 fn route(core: &Core, request: UiRequest) -> UiResponse {
@@ -57,10 +61,10 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
                 return busy();
             };
             match book.create_space(&name, now) {
-                Ok(_) => {
-                    persist(core, Some(&book), None, None);
-                    UiResponse::Spaces(book.view())
-                }
+                Ok(_) => persisted(
+                    UiResponse::Spaces(book.view()),
+                    persist(core, Some(&book), None, None),
+                ),
                 Err(e) => UiResponse::Rejected(e.to_string()),
             }
         }
@@ -69,10 +73,10 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
                 return busy();
             };
             match book.rename_space(SpaceId(id), &name) {
-                Ok(()) => {
-                    persist(core, Some(&book), None, None);
-                    UiResponse::Spaces(book.view())
-                }
+                Ok(()) => persisted(
+                    UiResponse::Spaces(book.view()),
+                    persist(core, Some(&book), None, None),
+                ),
                 Err(e) => UiResponse::Rejected(e.to_string()),
             }
         }
@@ -81,10 +85,10 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
                 return busy();
             };
             match book.delete_space(SpaceId(id)) {
-                Ok(()) => {
-                    persist(core, Some(&book), None, None);
-                    UiResponse::Spaces(book.view())
-                }
+                Ok(()) => persisted(
+                    UiResponse::Spaces(book.view()),
+                    persist(core, Some(&book), None, None),
+                ),
                 Err(e) => UiResponse::Rejected(e.to_string()),
             }
         }
@@ -93,10 +97,10 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
                 return busy();
             };
             match book.open_tab(SpaceId(space), &url, "") {
-                Ok(_) => {
-                    persist(core, Some(&book), None, None);
-                    UiResponse::Spaces(book.view())
-                }
+                Ok(_) => persisted(
+                    UiResponse::Spaces(book.view()),
+                    persist(core, Some(&book), None, None),
+                ),
                 Err(e) => UiResponse::Rejected(e.to_string()),
             }
         }
@@ -105,10 +109,10 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
                 return busy();
             };
             match book.close_tab(SpaceId(space), TabId(tab)) {
-                Ok(()) => {
-                    persist(core, Some(&book), None, None);
-                    UiResponse::Spaces(book.view())
-                }
+                Ok(()) => persisted(
+                    UiResponse::Spaces(book.view()),
+                    persist(core, Some(&book), None, None),
+                ),
                 Err(e) => UiResponse::Rejected(e.to_string()),
             }
         }
@@ -117,10 +121,10 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
                 return busy();
             };
             match book.activate_space(SpaceId(id)) {
-                Ok(()) => {
-                    persist(core, Some(&book), None, None);
-                    UiResponse::Spaces(book.view())
-                }
+                Ok(()) => persisted(
+                    UiResponse::Spaces(book.view()),
+                    persist(core, Some(&book), None, None),
+                ),
                 Err(e) => UiResponse::Rejected(e.to_string()),
             }
         }
@@ -129,10 +133,10 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
                 return busy();
             };
             match book.activate_tab(SpaceId(space), TabId(tab)) {
-                Ok(()) => {
-                    persist(core, Some(&book), None, None);
-                    UiResponse::Spaces(book.view())
-                }
+                Ok(()) => persisted(
+                    UiResponse::Spaces(book.view()),
+                    persist(core, Some(&book), None, None),
+                ),
                 Err(e) => UiResponse::Rejected(e.to_string()),
             }
         }
@@ -140,8 +144,10 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
             let Some(book) = guarded(&core.book) else {
                 return busy();
             };
-            persist(core, Some(&book), None, None);
-            UiResponse::Saved
+            persisted(
+                UiResponse::Saved,
+                persist(core, Some(&book), None, None),
+            )
         }
         UiRequest::ListFlags => match guarded(&core.flags) {
             Some(flags) => UiResponse::Flags(flags.view()),
@@ -154,8 +160,10 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
             match FlagKey::from_index(key) {
                 Some(k) => {
                     flags.set(k, value);
-                    persist(core, None, None, Some(&flags));
-                    UiResponse::Flags(flags.view())
+                    persisted(
+                        UiResponse::Flags(flags.view()),
+                        persist(core, None, None, Some(&flags)),
+                    )
                 }
                 None => UiResponse::Rejected(String::from("unknown flag")),
             }
@@ -167,8 +175,10 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
             match FlagKey::from_index(key) {
                 Some(k) => {
                     flags.reset(k);
-                    persist(core, None, None, Some(&flags));
-                    UiResponse::Flags(flags.view())
+                    persisted(
+                        UiResponse::Flags(flags.view()),
+                        persist(core, None, None, Some(&flags)),
+                    )
                 }
                 None => UiResponse::Rejected(String::from("unknown flag")),
             }
@@ -178,10 +188,10 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
                 return busy();
             };
             match vault.save(key.space, &key.origin, &key.form, &fields, now) {
-                Ok(()) => {
-                    persist(core, None, Some(&vault), None);
-                    UiResponse::DraftSummaries(vault.summaries())
-                }
+                Ok(()) => persisted(
+                    UiResponse::DraftSummaries(vault.summaries()),
+                    persist(core, None, Some(&vault), None),
+                ),
                 Err(e) => UiResponse::Rejected(e.to_string()),
             }
         }
@@ -197,8 +207,10 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
                 Some(id) => vault.clear_space(SpaceId(id)),
                 None => vault.clear_all(),
             };
-            persist(core, None, Some(&vault), None);
-            UiResponse::DraftsCleared(cleared as u32)
+            persisted(
+                UiResponse::DraftsCleared(cleared as u32),
+                persist(core, None, Some(&vault), None),
+            )
         }
         UiRequest::DraftSummaries => match guarded(&core.vault) {
             Some(vault) => UiResponse::DraftSummaries(vault.summaries()),
