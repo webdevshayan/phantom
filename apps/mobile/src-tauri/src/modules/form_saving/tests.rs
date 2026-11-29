@@ -56,6 +56,31 @@ fn sensitive_fields_never_reach_the_vault() {
 }
 
 #[test]
+fn the_autocomplete_vocabulary_is_dropped_by_the_hints() {
+    let mut v = FormVault::new();
+    v.save(
+        S,
+        "https://pay.test",
+        "checkout",
+        &fields(&[
+            ("cc-number", "4111111111111111"),
+            ("CC-CSC", "123"),
+            ("billing-cc-exp", "12/30"),
+            ("sms one-time-code", "000000"),
+            ("item", "notebook"),
+        ]),
+        1,
+    )
+    .expect("save");
+    let d = v.load(S, "https://pay.test", "checkout").expect("hit");
+    assert_eq!(
+        d.fields,
+        fields(&[("item", "notebook")]),
+        "only the harmless field survives, whatever case or prefix it wears"
+    );
+}
+
+#[test]
 fn a_draft_that_turns_fully_sensitive_disappears() {
     let mut v = FormVault::new();
     v.save(S, "https://bank.test", "login", &fields(&[("user", "kim")]), 1)
