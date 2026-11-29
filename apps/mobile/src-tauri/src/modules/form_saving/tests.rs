@@ -132,7 +132,7 @@ fn expiry_purges_stale_drafts() {
     v.save(S, "https://x", "old", &fields(&[("a", "1")]), 1).expect("old");
     v.save(S, "https://x", "fresh", &fields(&[("a", "1")]), 90_000)
         .expect("fresh");
-    assert_eq!(v.purge_expired(100_000), 1);
+    assert_eq!(v.purge_expired(DRAFT_TTL_SECS + 10), 1);
     assert!(v.load(S, "https://x", "fresh").is_some());
     assert!(v.load(S, "https://x", "old").is_none());
 }
