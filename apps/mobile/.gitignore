@@ -1,2 +1,8 @@
-src-tauri/target/
-src-tauri/gen/
+# mobile build residue and local state
+.dart_tool/
+build/
+.idea/
+*.iml
+.flutter-plugins
+.flutter-plugins-dependencies
+android/local.properties
