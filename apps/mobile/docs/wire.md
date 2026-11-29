@@ -63,6 +63,17 @@ View structs serialize field-by-field in declaration order:
 - `FormDraft`: `fields Vec<(str, str)>`, `updated_at u64`
 - `OriginSummaryView`: `origin str`, `drafts u32`, `updated_at u64`
 
+## Carrier (render layer -> core)
+
+Desktop webviews post the request as a raw octet-stream body: bincode
+in, bincode out. The Android postMessage bridge carries strings only
+— a raw body cannot reach the core there — so on Android the render
+layer wraps the same bincode frame in one base64 string and the core
+unwraps it before the budget gate and the decode (`decode_carrier` in
+`src-tauri/src/ipc/frames.rs`). Any other JSON shape is refused at
+the door. Responses are raw bytes on both platforms: the android
+bridge fetches them back through the custom-protocol channel.
+
 ## Rules
 
 1. New variants append at the end of the enum; indices never move.
