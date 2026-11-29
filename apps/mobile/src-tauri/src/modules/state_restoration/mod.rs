@@ -81,6 +81,19 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), SnapshotError> {
     Ok(())
 }
 
+/// Create `dir` when missing and lock it to the owner: 0700 on unix,
+/// whatever the process umask says. Snapshots hold user-typed content;
+/// group and world must never hold a read bit.
+pub fn ensure_private_dir(dir: &Path) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
+}
+
 /// All snapshots of one install live in one directory with fixed names.
 #[derive(Clone, Debug)]
 pub struct SessionStore {

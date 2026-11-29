@@ -56,6 +56,29 @@ fn a_missing_snapshot_is_empty_not_an_error() {
 }
 
 #[test]
+fn the_store_directory_is_owner_only() {
+    let dir = WorkDir::fresh("private");
+    let store = dir.0.join("vault");
+    ensure_private_dir(&store).expect("prepare");
+    assert!(store.is_dir(), "the store directory is created");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(&store).expect("meta").permissions().mode();
+        assert_eq!(mode & 0o777, 0o700, "group and world hold no bits");
+    }
+    // Preparing an existing store is a normal day: no error, and the
+    // mode stays strict even if something loosened it before.
+    ensure_private_dir(&store).expect("prepare again");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(&store).expect("meta").permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+    }
+}
+
+#[test]
 fn atomic_writes_leave_no_temp_files() {
     let dir = WorkDir::fresh("atomic");
     let path = dir.0.join("sample.bin");
