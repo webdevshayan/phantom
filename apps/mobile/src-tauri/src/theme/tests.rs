@@ -36,7 +36,10 @@ fn check_theme(t: &Theme) {
         "spacing scale must rise"
     );
     let r = t.radius;
-    assert!(r.s < r.m && r.m < r.l && r.l < r.pill, "radius scale must rise");
+    assert!(
+        r.s < r.m && r.m < r.l && u16::from(r.l) < r.pill,
+        "radius scale must rise"
+    );
 }
 
 #[test]
