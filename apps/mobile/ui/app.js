@@ -403,12 +403,20 @@
     $("app").hidden = false;
     wireChrome();
     renderMenu();
-    const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const theme = await act({ kind: 0, dark }, "theme");
-    if (theme) {
-      await act({ kind: 1 }, "spaces");
-      await act({ kind: 10 }, "flags");
-    }
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    // The palette follows the OS for the whole session, not only the
+    // boot snapshot: a dark/light flip mid-session re-requests tokens.
+    media.addEventListener("change", (event) => {
+      act({ kind: 0, dark: event.matches }, "theme");
+    });
+    // All three opening frames go out together; the dispatch queue
+    // keeps their order stable, and the cold-start fallbacks in
+    // tokens.css paint until the theme lands.
+    await Promise.all([
+      act({ kind: 0, dark: media.matches }, "theme"),
+      act({ kind: 1 }, "spaces"),
+      act({ kind: 10 }, "flags"),
+    ]);
   }
 
   document.addEventListener("DOMContentLoaded", boot);
