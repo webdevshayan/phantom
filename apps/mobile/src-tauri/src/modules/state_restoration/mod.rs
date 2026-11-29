@@ -1,9 +1,11 @@
-//! Byte-level snapshots with atomic replacement. A crash can never
-//! truncate a snapshot: writes go to a temp file, then rename. Corrupt
-//! or foreign payloads restore as empty instead of failing the launch.
+//! Byte-level snapshots with atomic replacement. A crash or a power
+//! cut can never truncate a snapshot: writes go to a temp file, are
+//! synced to storage, then renamed — and the rename itself is made
+//! durable where the platform allows. Corrupt or foreign payloads
+//! restore as empty instead of failing the launch.
 
-use std::fs;
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
@@ -67,6 +69,12 @@ fn decode_snapshot<T: DeserializeOwned>(bytes: &[u8]) -> Result<Option<T>, Snaps
 }
 
 /// Temp-file-then-rename write so a crash never truncates the target.
+/// The temp file is synced to storage before the rename, and the
+/// parent directory is synced afterwards where the platform allows,
+/// so the guarantee survives power loss, not just process crashes:
+/// without the sync, a filesystem with delayed allocation can replay
+/// the rename over never-written data and land a zero-length target.
+/// At snapshot sizes the cost is microseconds.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), SnapshotError> {
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
@@ -76,9 +84,29 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), SnapshotError> {
     let mut tmp = path.as_os_str().to_os_string();
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
-    fs::write(&tmp, bytes)?;
+    {
+        let mut file = File::create(&tmp)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+    }
     fs::rename(&tmp, path)?;
+    sync_parent_dir(path.parent());
     Ok(())
+}
+
+/// Make the rename durable: the directory entry must reach storage
+/// too, or the synced file above can still point nowhere. Fsyncing a
+/// directory is a unix notion; elsewhere the rename ordering is the
+/// platform's contract and no-op is correct.
+fn sync_parent_dir(parent: Option<&Path>) {
+    #[cfg(unix)]
+    if let Some(parent) = parent {
+        if let Ok(dir) = File::open(parent) {
+            let _ = dir.sync_all();
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = parent;
 }
 
 /// Create `dir` when missing and lock it to the owner: 0700 on unix,
