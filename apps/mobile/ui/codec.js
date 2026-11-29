@@ -4,6 +4,10 @@
  * and vectors, u32 variant indices for enums, u8 for booleans and
  * option tags. Variant indices are a contract shared with
  * src-tauri/src/ipc/mod.rs; never reorder either side.
+ *
+ * The reader is as defensive as the core: the 256 KiB budget applies
+ * before any decode, every read is bounded to the frame, and length
+ * prefixes can never drive a loop beyond the bytes that exist.
  */
 (function (root, factory) {
   "use strict";
@@ -49,6 +53,10 @@
     Rejected: 8,
   };
 
+  // The core refuses frames over this budget before decoding; this
+  // side enforces the same rule, so both directions share one limit.
+  const MAX_FRAME_BYTES = 256 * 1024;
+
   class Writer {
     constructor() {
       this.bytes = [];
@@ -88,7 +96,17 @@
       this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       this.pos = 0;
     }
+
+    /* A frame that ends early is corrupt or hostile; refuse it before
+     * any read can run past the bytes that actually exist. */
+    need(n) {
+      if (this.pos + n > this.bytes.byteLength) {
+        throw new Error("frame ends early: wanted " + n + " bytes at " + this.pos);
+      }
+    }
+
     u8() {
+      this.need(1);
       const v = this.view.getUint8(this.pos);
       this.pos += 1;
       return v;
@@ -97,11 +115,13 @@
       return this.u8() === 1;
     }
     u32() {
+      this.need(4);
       const v = this.view.getUint32(this.pos, true);
       this.pos += 4;
       return v;
     }
     u64() {
+      this.need(8);
       const lo = this.view.getUint32(this.pos, true);
       const hi = this.view.getUint32(this.pos + 4, true);
       this.pos += 8;
@@ -109,12 +129,19 @@
     }
     string() {
       const len = Number(this.u64());
+      this.need(len);
       const text = new TextDecoder().decode(this.bytes.subarray(this.pos, this.pos + len));
       this.pos += len;
       return text;
     }
     vec(read) {
       const n = Number(this.u64());
+      // Every real element costs at least one byte, so a count beyond
+      // the remaining frame can only be corrupt or hostile. Refuse it
+      // up front; a wire-controlled length never drives the loop.
+      if (n > this.bytes.byteLength - this.pos) {
+        throw new Error("vector length " + n + " exceeds the frame");
+      }
       const out = [];
       for (let i = 0; i < n; i += 1) {
         out.push(read(this));
@@ -234,6 +261,9 @@
   }
 
   function decodeResponse(bytes) {
+    if (bytes.byteLength > MAX_FRAME_BYTES) {
+      throw new Error("frame exceeds the " + MAX_FRAME_BYTES + " byte budget");
+    }
     const r = new Reader(bytes);
     const kind = r.u32();
     switch (kind) {

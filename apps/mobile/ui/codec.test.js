@@ -175,4 +175,40 @@ check("unknown request kinds throw", () => {
   assert.throws(() => codec.encodeRequest({ kind: 99 }));
 });
 
+/* --- rejection contract: the reader is as defensive as the core ----- */
+
+check("a truncated string frame throws instead of desyncing", () => {
+  // Theme variant, then a claimed length of 5 with only 3 bytes behind it
+  const truncated = frame([0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 97, 98, 99]);
+  assert.throws(() => codec.decodeResponse(truncated));
+});
+
+check("a u64 read past the end throws", () => {
+  // Spaces variant needs a count; only three bytes remain
+  assert.throws(() => codec.decodeResponse(frame([1, 0, 0, 0, 1, 0, 0])));
+});
+
+check("a vector length beyond the remaining frame throws up front", () => {
+  // Spaces variant claiming 4294967296 elements inside a 16-byte frame;
+  // the count must be refused before a single element read runs
+  const hostile = frame([
+    1, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0,
+  ]);
+  assert.throws(() => codec.decodeResponse(hostile));
+});
+
+check("a frame over the wire budget throws before decode", () => {
+  const oversized = new Uint8Array(256 * 1024 + 1);
+  oversized[0] = 7; // a valid Ok variant, if size did not matter
+  assert.throws(() => codec.decodeResponse(oversized));
+});
+
+check("a zero-length string at the frame edge still decodes", () => {
+  // Guard rail: the rejection rules must not punish well-formed frames
+  assert.deepStrictEqual(
+    codec.decodeResponse(frame([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])),
+    { kind: 0, theme: "" }
+  );
+});
+
 console.log(passed + " parity checks passed");
