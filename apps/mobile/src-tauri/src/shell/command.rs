@@ -163,6 +163,10 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
         }
         UiRequest::SaveFormDraft { key, fields } => {
             let mut vault = guarded(&core.vault);
+            // The horizon is enforced at query time, not only at boot:
+            // a session that lives for weeks never serves expired
+            // drafts, and every persist lands the purged vault.
+            vault.purge_expired(now);
             match vault.save(key.space, &key.origin, &key.form, &fields, now) {
                 Ok(()) => persisted(
                     UiResponse::DraftSummaries(vault.summaries()),
@@ -172,11 +176,13 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
             }
         }
         UiRequest::LoadFormDraft { key } => {
-            let vault = guarded(&core.vault);
+            let mut vault = guarded(&core.vault);
+            vault.purge_expired(now);
             UiResponse::Draft(vault.load(key.space, &key.origin, &key.form).cloned())
         }
         UiRequest::ClearFormDrafts { space } => {
             let mut vault = guarded(&core.vault);
+            vault.purge_expired(now);
             let cleared = match space {
                 Some(id) => vault.clear_space(SpaceId(id)),
                 None => vault.clear_all(),
@@ -186,7 +192,11 @@ fn route(core: &Core, request: UiRequest) -> UiResponse {
                 persist(core, None, Some(&vault), None),
             )
         }
-        UiRequest::DraftSummaries => UiResponse::DraftSummaries(guarded(&core.vault).summaries()),
+        UiRequest::DraftSummaries => {
+            let mut vault = guarded(&core.vault);
+            vault.purge_expired(now);
+            UiResponse::DraftSummaries(vault.summaries())
+        }
     }
 }
 
