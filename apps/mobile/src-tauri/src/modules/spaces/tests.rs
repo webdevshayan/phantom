@@ -41,6 +41,52 @@ fn urls_must_be_web() {
 }
 
 #[test]
+fn scheme_less_addresses_complete_to_https() {
+    let mut b = SpaceBook::new();
+    let id = b.create_space("Work", 1).expect("create");
+    let cases = [
+        ("chat.z.ai", "https://chat.z.ai"),
+        ("  example.dev  ", "https://example.dev"),
+        ("localhost", "https://localhost"),
+        ("localhost:8080", "https://localhost:8080"),
+        ("1.2.3.4", "https://1.2.3.4"),
+        ("x.dev/docs?mode=night", "https://x.dev/docs?mode=night"),
+    ];
+    for (raw, expected) in cases {
+        let t = b.open_tab(id, raw, "").expect(raw);
+        let space = b.spaces().iter().find(|s| s.id == id).expect("exists");
+        let tab = space.tabs.iter().find(|tab| tab.id == t).expect("tab");
+        assert_eq!(tab.url, expected, "{raw} completes to {expected}");
+        assert_eq!(
+            tab.title, expected,
+            "an inherited title carries the completed url"
+        );
+    }
+}
+
+#[test]
+fn non_web_entries_stay_refused() {
+    let mut b = SpaceBook::new();
+    let id = b.create_space("Work", 1).expect("create");
+    for raw in [
+        "file:///etc/hosts",
+        "mailto:x@y.dev",
+        "data:text/html,hi",
+        "tel:123",
+        "hello world",
+        "plain text",
+        "//cdn.example.dev/lib.js",
+        ":8080",
+        "4:3",
+    ] {
+        assert!(
+            matches!(b.open_tab(id, raw, ""), Err(SpacesError::BadUrl)),
+            "{raw} is not a web address"
+        );
+    }
+}
+
+#[test]
 fn tabs_are_bounded_and_ids_advance() {
     let mut b = SpaceBook::new();
     let id = b.create_space("Work", 1).expect("create");

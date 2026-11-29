@@ -20,7 +20,7 @@ pub enum SpacesError {
     BadName,
     #[error("tab title must be 1..=200 characters")]
     BadTitle,
-    #[error("url must start with https:// or http://")]
+    #[error("address must be a web address, like example.dev")]
     BadUrl,
     #[error("no such space")]
     NoSuchSpace,
@@ -105,15 +105,67 @@ impl SpaceBook {
         Ok(name.to_string())
     }
 
+    /// The omnibox speaks human addresses, not only canonical URLs:
+    /// an entry that names a host without a scheme is completed to
+    /// https, the way an address bar treats `example.dev` and
+    /// `https://example.dev` as one destination. Everything else — an
+    /// unknown scheme, plain text, emptiness — stays refused.
     fn normalize_url(raw: &str) -> Result<String, SpacesError> {
         let url = raw.trim();
         if url.len() > MAX_URL_BYTES {
             return Err(SpacesError::BadUrl);
         }
-        if !(url.starts_with("https://") || url.starts_with("http://")) {
-            return Err(SpacesError::BadUrl);
+        if url.starts_with("https://") || url.starts_with("http://") {
+            return Ok(url.to_string());
         }
-        Ok(url.to_string())
+        if Self::is_host_address(url) {
+            return Ok(format!("https://{url}"));
+        }
+        Err(SpacesError::BadUrl)
+    }
+
+    /// `true` when the entry names a host the core can complete: a
+    /// bare domain, an IP, or `localhost` with an optional port.
+    /// Entries that carry a non-web scheme (`file:`, `mailto:`,
+    /// `javascript:`) and plain text never complete.
+    fn is_host_address(url: &str) -> bool {
+        if !url.chars().next().is_some_and(|c| c.is_ascii_alphanumeric()) {
+            return false;
+        }
+        if url.chars().any(char::is_whitespace) {
+            return false;
+        }
+        // `localhost:8080` names a host and a port; its colon is a
+        // port separator, not a scheme.
+        if url.starts_with("localhost") {
+            return true;
+        }
+        if Self::url_scheme(url).is_some() {
+            return false;
+        }
+        url.contains('.')
+    }
+
+    /// The RFC 3986 scheme head when the entry opens with a valid
+    /// scheme. A relative reference cannot start with one, so an
+    /// empty head reads as no scheme.
+    fn url_scheme(url: &str) -> Option<&str> {
+        let (head, _) = url.split_once(':')?;
+        if head.is_empty() {
+            return None;
+        }
+        let valid = head.chars().enumerate().all(|(i, c)| {
+            if i == 0 {
+                c.is_ascii_alphabetic()
+            } else {
+                c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')
+            }
+        });
+        if valid {
+            Some(head)
+        } else {
+            None
+        }
     }
 
     fn space_mut(&mut self, id: SpaceId) -> Result<&mut Space, SpacesError> {
