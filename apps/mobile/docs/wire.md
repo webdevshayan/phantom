@@ -66,8 +66,14 @@ View structs serialize field-by-field in declaration order:
 ## Rules
 
 1. New variants append at the end of the enum; indices never move.
-2. Frame budget: 256 KiB, enforced before any decode.
+2. Frame budget: 256 KiB, enforced before any decode — on the core
+   before deserialization and on the render layer in `decodeResponse`,
+   so both directions share one limit.
 3. A `Rejected` message is display text, not a status code: the render
    layer paints it verbatim.
 4. The theme crosses as one `--phantom-*` custom-property string; the
    render layer never invents a color or size.
+5. Identifiers and counts cross as `u64`; the render layer reads them
+   through JS `Number`, so magnitudes above 2^53 lose precision there.
+   The core allocates ids far below that boundary and must keep doing
+   so — a route that could exceed it must not ride this wire.
