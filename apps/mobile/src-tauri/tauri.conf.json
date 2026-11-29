@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Phantom",
+  "version": "0.1.0",
+  "identifier": "dev.phantom.mobile",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Phantom",
+        "width": 412,
+        "height": 892,
+        "minWidth": 320,
+        "minHeight": 560,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "category": "Productivity",
+    "shortDescription": "Phantom mobile browser",
+    "longDescription": "Rust-first mobile browser shell. Spaces, session restore, form drafts and feature flags run in the core; the render layer only paints.",
+    "targets": "all",
+    "android": {
+      "minSdkVersion": 24
+    }
+  }
+}
