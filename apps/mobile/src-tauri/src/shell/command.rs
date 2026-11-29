@@ -1,7 +1,6 @@
 //! One command in, one frame out. The command parses no business data
 //! and makes no decisions: it decodes, routes, persists, encodes.
 
-use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use tauri::ipc::{InvokeBody, Request, Response};
@@ -12,6 +11,7 @@ use crate::ipc::{self, UiRequest, UiResponse};
 use crate::modules::feature_flags::{FlagKey, FlagRegistry};
 use crate::modules::form_saving::FormVault;
 use crate::modules::spaces::{SpaceBook, SpaceId, TabId};
+use crate::modules::state_restoration::ensure_private_dir;
 use crate::theme::Theme;
 
 fn guarded<T>(mutex: &Mutex<T>) -> Option<MutexGuard<'_, T>> {
@@ -230,11 +230,18 @@ fn dispatch(request: Request, core: State<'_, Core>) -> Result<Response, String>
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
-            let dir: PathBuf = app
+            // The draft vault holds user-typed content. If the app data
+            // directory cannot be resolved, refuse to start: a shared,
+            // reboot-wiped temp directory would break the contract the
+            // vault makes, so the shell never runs mis-homed.
+            let dir = app
                 .path()
                 .app_data_dir()
-                .unwrap_or_else(|_| std::env::temp_dir());
-            app.manage(Core::from_dir(dir.join("phantom")));
+                .map_err(|e| format!("cannot resolve the app data directory: {e}"))?;
+            let store_dir = dir.join("phantom");
+            ensure_private_dir(&store_dir)
+                .map_err(|e| format!("cannot prepare the snapshot store: {e}"))?;
+            app.manage(Core::from_dir(store_dir));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![dispatch])
