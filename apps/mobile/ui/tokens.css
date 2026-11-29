@@ -1,0 +1,35 @@
+/*
+ * Cold-start fallbacks, byte-identical to the core's dark theme. The
+ * core overwrites every value at boot through the injected token style;
+ * these exist so the first paint is never unstyled.
+ */
+:root {
+  --phantom-bg: #0B0E14;
+  --phantom-surface: #141924;
+  --phantom-surface-alt: #1C2230;
+  --phantom-text: #E9EDF5;
+  --phantom-text-muted: #9AA3B6;
+  --phantom-accent: #F5B33C;
+  --phantom-on-accent: #201405;
+  --phantom-danger: #F26D6D;
+  --phantom-success: #57D9A3;
+  --phantom-border: #273043;
+  --phantom-font-sans: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --phantom-font-mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --phantom-size-display: 28px;
+  --phantom-size-title: 20px;
+  --phantom-size-body: 15px;
+  --phantom-size-caption: 13px;
+  --phantom-size-micro: 11px;
+  --phantom-weight-regular: 400;
+  --phantom-weight-strong: 650;
+  --phantom-space-xs: 4px;
+  --phantom-space-sm: 8px;
+  --phantom-space-md: 12px;
+  --phantom-space-lg: 20px;
+  --phantom-space-xl: 28px;
+  --phantom-radius-s: 6px;
+  --phantom-radius-m: 10px;
+  --phantom-radius-l: 16px;
+  --phantom-radius-pill: 999px;
+}
