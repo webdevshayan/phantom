@@ -12,6 +12,9 @@ use crate::modules::state_restoration::SessionStore;
 
 pub mod command;
 
+/// The shell entry, re-exported so the binary reads `shell::run()`.
+pub use command::run;
+
 /// Everything the shell can touch, managed as shell state.
 pub struct Core {
     pub book: Mutex<SpaceBook>,

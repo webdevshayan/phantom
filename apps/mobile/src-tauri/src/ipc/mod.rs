@@ -7,6 +7,7 @@ pub use crate::modules::feature_flags::FlagView;
 pub use crate::modules::form_saving::{FormDraft, FormKey, OriginSummaryView};
 pub use crate::modules::spaces::{SpaceView, TabView};
 pub use crate::modules::state_restoration::SnapshotError;
+pub use frames::{decode_carrier, decode_request, encode_response};
 
 #[cfg(test)]
 mod tests;
