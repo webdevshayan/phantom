@@ -66,7 +66,7 @@ kotlin {
 }
 
 rust {
-    rootDirRel = "../../../"
+    rootDirRel = "../../../apps/mobile/src-tauri"
 }
 
 dependencies {
