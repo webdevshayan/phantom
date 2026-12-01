@@ -1,3 +1,8 @@
+// The windowed release build must not allocate a console: the subsystem
+// attribute keeps Windows from flashing a terminal that dies with the
+// process. Debug builds keep the console for developer output.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use std::path::PathBuf;
 
 use phantom_desktop::headless;
