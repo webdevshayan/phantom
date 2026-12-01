@@ -1,0 +1,30 @@
+# Gortex code-intelligence engine configuration
+# Tool: https://github.com/zzet/gortex
+# The graph store itself is local infrastructure and is not committed.
+# Per-machine outputs produced by `gortex init` (.mcp.json, hooks) are also
+# not committed; this file is the single repo-side source of truth.
+
+project: phantom
+
+# Paths indexed into the knowledge graph.
+tracked:
+  - apps/desktop
+  - apps/mobile
+
+# Paths excluded from indexing.
+ignore:
+  - target
+  - dist
+  - node_modules
+
+# Graph behavior. Provenance tiering keeps first-class records for
+# declarations and call edges, with lower tiers for transient analysis.
+graph:
+  provenance: tiered
+  follow_cross_service_contracts: true
+
+# Committing policy for generated files (informational for tooling and for
+# engineers):
+generated_not_committed:
+  - .mcp.json        # produced by `gortex init`, machine-local MCP wiring
+  - hooks            # produced by `gortex init`, machine-local hooks
