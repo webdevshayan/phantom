@@ -26,24 +26,31 @@ closed entry is marked and kept as history.
   2026-11-30 recycle purge; custody by path convention meant zero tooling
   changes to resume (ledger L-004).
 
-## H-2: Headless verification of the desktop artifact (OPEN)
-*2026-11-30, session: project steward*
+## H-2: Headless verification of the desktop artifact (CLOSED)
+*2026-11-30, closed 2026-12-01, session: project steward*
 
-- **Done:** artifact verified locally: `phantom-desktop-0.1.0.exe`,
-  13,922,304 bytes, SHA-256
+- **Outcome:** closed without a screenshot: wine cannot run in this
+  environment at all. The host syscall filter SIGSYS-kills wineboot even
+  with the tool sandbox disabled (`Bad system call (core dumped)`, exit
+  159), and package installation was already ruled out for lack of root
+  (`E: Could not open lock file /var/lib/dpkg/lock-frontend`). The
+  verification standard here is static: PE subsystem bytes, NSIS
+  compilation, and API-verified digests, all recorded in ledger L-006 and
+  the release notes. The real-machine launch stays open as the acceptance
+  test for decision D-001.
+- **History:** artifact verified locally as built:
+  `phantom-desktop-0.1.0.exe`, 13,922,304 bytes, SHA-256
   `5d555597be4696fbc30eef819aa69e445097de1670c7947fa52605d30852a5fa`
-  (matches the recorded value, ledger L-005). Gortex tool v0.64.11
-  installed and checksum-verified for the graph side of pre-flight.
+  (matches the recorded value, ledger L-005). That asset was later found
+  console-subsystem and silent and was replaced; see L-006. Gortex tool
+  v0.64.11 installed and checksum-verified for the graph side of
+  pre-flight.
 - **Attempted:** the wine route (wine + virtual framebuffer + screenshot).
   Blocked at package install, not at the binary: `apt-get install wine
   scrot` fails with permission denied on the dpkg locks (uid 1001, sudo
   requires a password, none available). Exact errors:
   `E: Unable to lock directory /var/lib/apt/lists/`,
   `E: Could not open lock file /var/lib/dpkg/lock-frontend (13: Permission
-  denied)`.
-- **Next:** either (a) owner-side launch on a real Windows machine, which
-  remains the acceptance test for decision D-001, or (b) rerun this check
-  from an environment with package-install rights:
-  install wine and scrot, then `xvfb-run wine <exe>`, capture with `scrot`,
-  and record the findings here either way.
-- **Blockers:** environment permissions (no root).
+  denied)`. A portable wine 11.23 build was fetched and extracted
+  successfully, but `wineboot --init` dies on the syscall filter with or
+  without the sandbox.

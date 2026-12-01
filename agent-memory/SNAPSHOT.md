@@ -18,10 +18,15 @@ file first. Last updated: 2026-12-01.
 
 ## Releases
 
-- `v0.1.0` carries both artifacts: `phantom-mobile-0.1.0.apk` and
-  `phantom-desktop-0.1.0.exe` (13,922,304 bytes, SHA-256
-  `5d555597be4696fbc30eef819aa69e445097de1670c7947fa52605d30852a5fa`,
-  attached and verified through the assets list API).
+- `v0.1.0` carries three assets: `phantom-mobile-0.1.0.apk`,
+  `phantom-desktop-0.1.0.exe` (13,921,280 bytes, SHA-256
+  `102193cdc430583576e948933e3b8d877fb097f2213bbd8e4eb1dacff2b91577`), and
+  `phantom-desktop-0.1.0-setup.exe` (4,064,936 bytes, SHA-256
+  `5645147c5366610729baf7f4ee635fcb067c456aba09b581e61f750d56570a74`).
+  The desktop exe was rebuilt on 2026-12-01 after the launch fix
+  (ledger L-006): the original was console-subsystem and exited silently;
+  it was deleted and replaced per gate G5. Both desktop PE headers verify
+  as windowed (subsystem 2).
 
 ## Code state
 
@@ -32,16 +37,18 @@ file first. Last updated: 2026-12-01.
 
 ## In flight
 
-- Headless verification of the desktop artifact: blocked on environment
-  permissions, see handoff H-2.
-- Windows-machine verification of the desktop artifact: pending the owner;
-  this is the acceptance test for decision D-001.
+- Windows-machine verification of the rebuilt desktop assets: pending the
+  owner; this is the acceptance test for decision D-001. Headless wine
+  verification is closed without a screenshot: the host syscall filter
+  kills wine in this environment (handoff H-2, ledger L-006).
 
 ## Machine-side (not committed)
 
 - Cross-compile toolchain under the build workspace (`desktop-build/`):
-  LLVM 19, cargo-xwin cache, vkd3d 2.2, fxc-compatible shim. Rebuild steps
-  in [`../gortex/BUILD.md`](../gortex/BUILD.md).
+  rebuilt after the recycle purge per ledger L-007 (rust 1.100.1,
+  cargo-xwin 0.24.2, LLVM 19.1.7 root-free with the clang-cl wrapper, fresh
+  xwin cache, restored gpui vendor). Rebuild steps in
+  [`../gortex/BUILD.md`](../gortex/BUILD.md).
 - Credential at the owner-managed 0600 path outside any git tree; restore
   it from the owner after an environment recycle (custody rules in
   [`../gortex/SECURITY.md`](../gortex/SECURITY.md)).
