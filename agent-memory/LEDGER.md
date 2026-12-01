@@ -103,7 +103,64 @@ with the release. The desktop artifact
 `5d555597be4696fbc30eef819aa69e445097de1670c7947fa52605d30852a5fa`. It was
 attached to release `v0.1.0` on 2026-12-01 (asset id 807172081) and
 verified through the assets list API: exact name, byte size, `uploaded`
-state, and digest all match.
+state, and digest all match. *[Partially superseded by L-006: that asset
+was console-subsystem and silent; it was deleted and replaced on
+2026-12-01.]*
+
+### L-006: The 0.1.0 desktop asset was broken; rebuilt with launch fixes
+*2026-12-01, confidence: verified*
+
+The owner reported the shipped exe opens a console and exits instantly.
+Two root causes confirmed: the PE header carried subsystem 3 (console), so
+Windows flashed a terminal that died with the process, and startup ran
+with no diagnostics, so profile and database `.expect()` panics exited
+silently in a windowed build. Fixes landed through PR #8 (merge
+`3031925`): the windowed-subsystem attribute for release builds, a boot
+log at `%TEMP%\phantom-boot.log`, a fatal-error MessageBoxW pointing at
+the log, and installer-config profile resolution (`phantom.conf` next to
+the executable). The asset was rebuilt from the fixed sources and replaced
+on release `v0.1.0` per gate G5 rollback (delete asset 807172081, upload,
+verify): `phantom-desktop-0.1.0.exe` is now 13,921,280 bytes, SHA-256
+`102193cdc430583576e948933e3b8d877fb097f2213bbd8e4eb1dacff2b91577`
+(asset id 816024827). The installer
+`phantom-desktop-0.1.0-setup.exe` (4,064,936 bytes, SHA-256
+`5645147c5366610729baf7f4ee635fcb067c456aba09b581e61f750d56570a74`,
+asset id 816024979) landed through PR #9 and writes the chosen data
+directory into `phantom.conf`. Both PE headers verify as subsystem 2
+(windowed). Headless wine verification is impossible in this environment:
+the host syscall filter SIGSYS-kills wineboot even with the tool sandbox
+disabled. Static PE verification is therefore the local standard, and the
+real-machine launch remains the acceptance test for decision D-001.
+
+### L-007: Cross-compile pipeline restoration after the recycle purge
+*2026-12-01, confidence: verified*
+
+The recycle gutted the toolchain (rust, cargo-xwin, llvm-root, the xwin
+cache headers, the gpui vendor body) while keeping the xwin libs, vkd3d,
+the fxc shim, and the two patched gpui files. Restoration procedure, now
+part of the rebuild path alongside L-001:
+
+1. rustup minimal with the `x86_64-pc-windows-msvc` target, then
+   `cargo install cargo-xwin --version 0.24.2`.
+2. LLVM 19.1.7 root-free from trixie debs into `desktop-build/llvm-root`;
+   `libclang-common-19-dev` is mandatory: it carries the clang builtin
+   headers (`stddef.h`) that cross-compiling C crates need.
+3. clang-cl is a wrapper script: Debian ships no standalone clang-cl, and
+   cc-rs hands over `/imsvc <dir>` as separate argv tokens, which clang-cl
+   drops as unused arguments (silently, behind
+   `-Wno-unused-command-line-argument`). The wrapper joins each pair into
+   the attached `/imsvc<dir>` form; without it the ucrt headers are
+   unfindable and every C-depending crate fails at its first CRT include.
+4. A partial xwin cache (cppwinrt only) must be deleted so cargo-xwin
+   re-downloads the full CRT and SDK.
+5. The vendored gpui lost its body: restore from the crates.io 0.2.2
+   tarball and re-apply the two patched files (target-driven build.rs,
+   unconditional `[build-dependencies]` embed-resource) per L-002.
+6. Even single-threaded, the `windows` crate SIGKILLed rustc under
+   opt-level 3 with 3 GB of RAM: a root profile override
+   `[profile.release.package."windows"]` with `opt-level = 1` fixed it.
+   FFI glue; no practical runtime cost. `CARGO_BUILD_JOBS=1` plus
+   `codegen-units = 16` remain the baseline limits.
 
 ---
 
