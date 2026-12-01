@@ -10,6 +10,7 @@ chosen, why, and what would change it. Related build technique lives in
 | D-002 | 2026-11-29 | Repository and release operations through raw REST calls, no pipelines | accepted | Deterministic, auditable, works from the sandbox. Revisit if regular human contributors need pipelines. |
 | D-003 | 2026-11-29 | Mobile stack pivot: Rust with Tauri v2 is the mobile path | accepted | Project constraint: no other UI stack on mobile. Old mobile stack work remains merged history; new mobile work targets Tauri v2. |
 | D-004 | 2026-11-30 | Workspace layout: tool config at root (`.gortex.yaml`), protocol in `gortex/`, shared memory in `agent-memory/`, management hub in `notion/`, procedures in `skills/` | accepted | Separates the code-intelligence tool's footprint from the engineering protocol, keeps memory and management in versioned, reviewable files, and gives every recurring procedure a home. |
+| D-005 | 2026-12-01 | Ship a per-user NSIS installer wizard as the primary desktop asset | accepted | A bare exe gave users no install or data choices and no uninstall entry. The wizard records the chosen data directory in `phantom.conf` (read by the PR #8 profile resolution) and registers a per-user uninstall entry. The portable exe stays as a secondary asset; signing is deferred to the backlog (risk R-001). |
 
 ## Decision detail
 
@@ -46,3 +47,14 @@ the pre-flight step can reference the graph the tool produces. Shared memory
 is `agent-memory/` (ledger plus handoff board); the management hub is
 `notion/` (board, roadmap, decisions); recurring procedures live in
 `skills/`. Root files change only through PRs.
+
+### D-005: Per-user NSIS installer as the primary desktop asset
+
+The release ships `phantom-desktop-0.1.0-setup.exe` (NSIS MUI2 wizard:
+Welcome, data-directory page, install-directory page, Finish with launch
+checkbox) alongside the portable `phantom-desktop-0.1.0.exe`. The wizard
+installs per-user without elevation, writes the chosen data directory to
+`phantom.conf` next to the executable and to `HKCU\Software\Phantom`, and
+keeps the data directory on uninstall. Verification status travels with
+the release notes: static (windowed PE subsystem, NSIS compilation,
+digests) until the owner's real-machine run closes decision D-001.

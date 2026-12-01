@@ -8,9 +8,9 @@ criterion is met only with evidence, linked or named. Last updated:
 
 | Criterion | Status | Evidence |
 | --- | --- | --- |
-| Desktop artifact attached to `v0.1.0` with recorded SHA-256 | met | asset `phantom-desktop-0.1.0.exe` uploaded and verified via the assets API; digest in ledger L-005 |
+| Desktop artifact attached to `v0.1.0` with recorded SHA-256 | met | rebuilt 2026-12-01 after the launch fix (ledger L-006): portable exe and setup wizard verified via the assets API, digests in the release notes |
 | Windows rendering verification of the cross-built artifact | pending | acceptance test for D-001; needs one real-machine run by the owner |
-| Installer plus code signing | not started | board backlog item 2 |
+| Installer plus code signing | in progress | NSIS wizard shipped through PR #9 (`install/`); code signing outstanding (risk R-001) |
 | Crash reporting with privacy-first defaults | not started | board backlog item 4; policy in [`../gortex/SECURITY.md`](../gortex/SECURITY.md) |
 
 **Exit**: a stranger downloads the desktop exe from the release page,

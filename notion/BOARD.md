@@ -21,24 +21,34 @@ owner and its proof of done. Last updated: 2026-12-01.
       gortex mechanics, memory area, management hub, procedures tree)
       merged through PR #6 (merge commit `699eaca`, 2026-12-01); the PR
       carried exactly the 31 files its pre-flight declares.
+- [x] Launch fixes merged through PR #8 (merge `3031925`): windowed
+      subsystem, boot log, fatal-error dialog, installer-config profile
+      resolution. Root cause of the console-flash report confirmed in the
+      PE header (subsystem 3) and fixed (ledger L-006).
+- [x] Installer shipped through PR #9 (merge `b0b6758`): `install/` NSIS
+      wizard with install-directory and data-directory pages, per-user
+      uninstall entry, `phantom.conf` output. makensis compiles it
+      root-free; the built setup exe verifies as windowed.
+- [x] Desktop assets rebuilt and replaced on `v0.1.0` (2026-12-01): broken
+      asset deleted, fixed portable exe and setup wizard uploaded, digests
+      and verification status in the release notes; both verified through
+      the assets API (ledger L-006).
 
 ## In progress
 
-- [ ] Headless verification of the desktop artifact (wine + virtual
-      framebuffer + screenshot). Owner: project steward. Proof: screenshot
-      captured and analyzed; findings recorded in the ledger, whatever they
-      are. Currently blocked on environment permissions (handoff H-2).
 - [ ] Windows rendering verification on a real machine (needs the owner:
-      run the exe, report painting behavior and any glitch). This is the
-      acceptance test for decision D-001.
+      run the setup, install, launch, report painting behavior and any
+      glitch). This is the acceptance test for decision D-001. Headless
+      wine verification is closed without a screenshot: the environment's
+      syscall filter kills wine (handoff H-2).
 
 ## Backlog (ordered)
 
 1. Upstream the gpui cross-compile fix (host cfg gate plus embed-resource
    build dependencies) as a PR against the gpui repository; removes the
    local vendor patch (ledger L-002).
-2. Windows installer (single-file or MSI) plus code signing; the raw exe
-   triggers SmartScreen warnings (risk R-001).
+2. Code signing for the installer; the unsigned wizard triggers
+   SmartScreen warnings (risk R-001).
 3. WebView2 runtime presence check and first-run bootstrap guidance
    (risk R-002).
 4. Crash reporting with privacy-first defaults (telemetry posture in
