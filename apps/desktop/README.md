@@ -36,6 +36,21 @@ cargo check                          # full shell (needs the feature deps below)
   needs `libwebkit2gtk-4.1-dev libgtk-3-dev` for the webview crate to
   compile. Model and persistence tests run everywhere without them.
 
+## Launch diagnostics and data directory
+
+The windowed release build has no console, so startup writes a timestamped
+boot log to `<temp>/phantom-boot.log` (`%TEMP%\phantom-boot.log` on
+Windows) and raises a native error dialog on any fatal startup failure,
+pointing at the log. A silent exit is a bug: if the shell does not come up,
+the log and the dialog say why.
+
+The profile (state database and per-space data) resolves in this order:
+
+1. `PHANTOM_PROFILE_DIR` environment variable,
+2. `phantom.conf` next to the running executable (first non-comment line;
+   the setup wizard writes the data directory the user picked here),
+3. the platform default (`%APPDATA%\Phantom` on Windows).
+
 ## Spaces (webview isolation)
 
 Every space owns a `WebContext` rooted at `<profile>/spaces/<space>`.

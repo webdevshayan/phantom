@@ -6,8 +6,11 @@ use crate::domain::space::SpaceId;
 /// Resolves the profile directory that holds the state database and the
 /// per-space webview data directories.
 ///
-/// `PHANTOM_PROFILE_DIR` wins so QA can point Phantom at a scratch
-/// directory; otherwise the platform default applies (`%APPDATA%\Phantom`
+/// Precedence: `PHANTOM_PROFILE_DIR` wins so tests and verification runs
+/// can point Phantom at a scratch directory; next the installer-written
+/// config applies (`phantom.conf` next to the running executable, where
+/// the setup wizard records the data directory the user picked); otherwise
+/// the platform default applies (`%APPDATA%\Phantom`
 /// on Windows, `$XDG_DATA_HOME/phantom` or `$HOME/.local/share/phantom`).
 pub fn profile_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("PHANTOM_PROFILE_DIR") {
@@ -15,11 +18,42 @@ pub fn profile_dir() -> PathBuf {
             return PathBuf::from(dir);
         }
     }
+    if let Some(dir) = installer_data_dir() {
+        return dir;
+    }
     default_profile_dir_from(
         std::env::var_os("APPDATA").as_deref(),
         std::env::var_os("XDG_DATA_HOME").as_deref(),
         std::env::var_os("HOME").as_deref(),
     )
+}
+
+/// Reads the data directory the installer recorded, if any: the first
+/// usable line of `phantom.conf` next to the running executable. Returns
+/// None when the file is absent or holds nothing usable, so the platform
+/// default applies.
+pub fn installer_data_dir() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let conf = exe.parent()?.join("phantom.conf");
+    let contents = std::fs::read_to_string(conf).ok()?;
+    data_dir_from_config(&contents).map(PathBuf::from)
+}
+
+/// Parses config contents: the first line that is neither blank nor a
+/// `#`/`;` comment, with surrounding whitespace and quotes stripped.
+fn data_dir_from_config(contents: &str) -> Option<String> {
+    contents
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with(';'))
+        .map(|line| {
+            let unquoted = line
+                .strip_prefix('"')
+                .and_then(|rest| rest.strip_suffix('"'))
+                .unwrap_or(line);
+            unquoted.trim().to_string()
+        })
+        .filter(|value| !value.is_empty())
 }
 
 fn default_profile_dir_from(
@@ -81,6 +115,24 @@ pub fn ensure_profile_dirs(profile: &Path) -> std::io::Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn config_takes_the_first_usable_line() {
+        let parsed = data_dir_from_config("# recorded by the setup wizard\n\nD:\\PhantomData\n");
+        assert_eq!(parsed.as_deref(), Some("D:\\PhantomData"));
+    }
+
+    #[test]
+    fn config_ignores_comment_and_blank_lines() {
+        let parsed = data_dir_from_config("; commented\n\n   \n");
+        assert_eq!(parsed, None);
+    }
+
+    #[test]
+    fn config_unquotes_the_value() {
+        let parsed = data_dir_from_config("\"C:\\Data Dir\"\n");
+        assert_eq!(parsed.as_deref(), Some("C:\\Data Dir"));
+    }
 
     #[test]
     fn xdg_data_home_is_honored() {
