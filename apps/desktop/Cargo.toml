@@ -37,6 +37,15 @@ wry = { version = "0.57", optional = true, features = ["devtools"] }
 [dev-dependencies]
 tempfile = "3"
 
+# Native fatal-error dialog for the windowed shell. This is the minimum
+# feature set that pulls in MessageBoxW; Linux builds never compile the
+# windows target block.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", default-features = false, features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
