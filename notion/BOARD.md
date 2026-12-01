@@ -17,12 +17,13 @@ owner and its proof of done. Last updated: 2026-12-01.
       `5d555597be4696fbc30eef819aa69e445097de1670c7947fa52605d30852a5fa`;
       asset verified through the assets list API (exact name, byte size,
       `uploaded` state, matching digest) on 2026-12-01.
+- [x] Engineering workspace landed: 31 root-level files (protocol root,
+      gortex mechanics, memory area, management hub, procedures tree)
+      merged through PR #6 (merge commit `699eaca`, 2026-12-01); the PR
+      carried exactly the 31 files its pre-flight declares.
 
 ## In progress
 
-- [ ] Engineering workspace: the change that carries this board. Owner:
-      project steward. Proof: the merged pull request carries exactly the
-      31 files its pre-flight declares.
 - [ ] Headless verification of the desktop artifact (wine + virtual
       framebuffer + screenshot). Owner: project steward. Proof: screenshot
       captured and analyzed; findings recorded in the ledger, whatever they

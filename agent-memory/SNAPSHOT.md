@@ -11,9 +11,10 @@ file first. Last updated: 2026-12-01.
   history (`feat/desktop-shell`, `feature/mobile-browser`, `feat/rust-mobile`,
   `fix/mobile-android-carrier`). `mobile-native-core` is dormant and is not
   deleted or modified without explicit owner approval.
-- Root infrastructure (this tree: `gortex/`, `agent-memory/`, `notion/`,
-  `skills/`, plus the root protocol files) is landing through the
-  engineering workspace change.
+- Root infrastructure landed on 2026-12-01 through the engineering
+  workspace change (PR #6, merge commit `699eaca`): the protocol root,
+  `gortex/`, `agent-memory/`, `notion/`, `skills/`, the repository readme,
+  and the ignore list are on `main`.
 
 ## Releases
 
